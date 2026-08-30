@@ -1,0 +1,14 @@
+{
+  "background_color": "#06004f",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "Симулятор стройки",
+  "orientation": "portrait",
+  "scope": "/stroyka/",
+  "short_name": "Симулятор стройки",
+  "start_url": "/stroyka/",
+  "theme_color": "#00093d",
+  "description": "Симулятор стройки с выбором действий и последствий",
+  "id": "/stroyka/",
+  "lang": "ru"
+}
