@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Симулятор строительства дома</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* bg-slate-900 */
+            background-image: 
+                radial-gradient(at 0% 0%, hsla(253,16%,7%,1) 0, transparent 50%), 
+                radial-gradient(at 50% 0%, hsla(225,39%,30%,0.3) 0, transparent 50%), 
+                radial-gradient(at 100% 0%, hsla(339,49%,30%,0.2) 0, transparent 50%);
+            background-attachment: fixed;
+            color: #f8fafc;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Glassmorphism utilities */
+        .glass {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+        }
+
+        .glass-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.2s ease;
+        }
+        .glass-btn:active {
+            background: rgba(255, 255, 255, 0.15);
+            transform: scale(0.98);
+        }
+
+        /* Smooth Screen Transitions */
+        .screen {
+            display: none !important;
+            opacity: 0;
+            transition: opacity 0.4s ease-in-out;
+        }
+        .screen.active {
+            display: flex !important;
+            opacity: 1;
+        }
+
+        /* Card Transitions */
+        #card-container {
+            transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
+        }
+        #card-container.fade-out {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+
+        /* Progress Bar Transitions */
+        .progress-fill {
+            transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.5s ease;
+        }
+
+        /* Custom Scrollbar for fallback modal */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
+    </style>
+</head>
+<body class="min-h-screen w-full flex flex-col items-center p-4 sm:p-6 overflow-hidden relative">
+
+    <!-- Screen 1: Start -->
+    <div id="screen-start" class="screen active flex-col justify-center items-center h-full w-full max-w-md mx-auto flex-grow my-auto z-10">
+        <div class="glass rounded-3xl p-6 sm:p-8 w-full text-center space-y-6">
+            <div class="w-16 h-16 bg-blue-500/20 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-blue-500/30">
+                <svg class="w-8 h-8 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+            </div>
+            <h1 class="text-3xl font-extrabold text-white leading-tight">Вы решили строить дом сами?</h1>
+            <h2 class="text-lg text-blue-300 font-medium">Проверьте, сможете ли вы построить дом до первых морозов, сохранив бюджет и не сойти с ума. У вас 80 дней и 8.000.000₽.</h2>
+            <p class="text-sm text-slate-300 leading-relaxed text-left">Это симулятор реального строительства. Каждое ваше решение сжигает деньги, приближает к постройке или убивает ваши нервы.</p>
+            
+            <button onclick="startGame()" class="w-full mt-6 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold py-4 px-6 rounded-xl shadow-lg shadow-blue-900/50 transition-all active:scale-95 flex items-center justify-center gap-2">
+                Начать стройку
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Screen 2: Core Loop (Game) -->
+    <div id="screen-game" class="screen flex-col h-full w-full max-w-md mx-auto flex-grow z-10 pt-2 pb-6">
+        
+        <!-- Top Panel (HUD) -->
+        <div class="glass rounded-2xl p-4 mb-6 space-y-4">
+            <!-- Progress -->
+            <div>
+                <div class="flex justify-between text-xs font-semibold mb-1 text-slate-300 uppercase tracking-wider">
+                    <span>Прогресс</span>
+                    <span id="hud-progress-text">0% / 100%</span>
+                </div>
+                <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden shadow-inner border border-slate-700/50">
+                    <div id="bar-progress" class="progress-fill h-full bg-blue-500 rounded-full w-0"></div>
+                </div>
+            </div>
+            
+            <!-- Days -->
+            <div>
+                <div class="flex justify-between text-xs font-semibold mb-1 text-slate-300 uppercase tracking-wider">
+                    <span>До зимы</span>
+                    <span id="hud-days-text">80 дней</span>
+                </div>
+                <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden shadow-inner border border-slate-700/50">
+                    <div id="bar-days" class="progress-fill h-full bg-green-500 rounded-full w-full"></div>
+                </div>
+            </div>
+
+            <!-- Budget -->
+            <div>
+                <div class="flex justify-between text-xs font-semibold mb-1 text-slate-300 uppercase tracking-wider">
+                    <span>Бюджет</span>
+                    <span id="hud-budget-text">8 000 000 ₽</span>
+                </div>
+                <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden shadow-inner border border-slate-700/50">
+                    <div id="bar-budget" class="progress-fill h-full bg-green-500 rounded-full w-full"></div>
+                </div>
+            </div>
+
+            <!-- Nerves -->
+            <div>
+                <div class="flex justify-between text-xs font-semibold mb-1 text-slate-300 uppercase tracking-wider">
+                    <span>Ваши нервы</span>
+                    <span id="hud-nerves-text">400 / 400</span>
+                </div>
+                <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden shadow-inner border border-slate-700/50">
+                    <div id="bar-nerves" class="progress-fill h-full bg-green-500 rounded-full w-full"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card Container -->
+        <div id="card-container" class="flex-grow flex flex-col justify-center">
+            <div class="glass rounded-3xl p-6 sm:p-8 flex flex-col h-full justify-between">
+                <div>
+                    <div class="flex items-center gap-3 mb-4">
+                        <span id="card-number" class="text-xs font-bold bg-white/10 px-3 py-1 rounded-full text-slate-300">Этап 1/25</span>
+                        <h2 id="card-title" class="text-xl font-bold text-white leading-tight">Заголовок</h2>
+                    </div>
+                    <p id="card-text" class="text-slate-200 text-base leading-relaxed mb-8">Текст ситуации...</p>
+                </div>
+                
+                <div class="space-y-3 mt-auto">
+                    <button id="btn-a" onclick="handleChoice('A')" class="glass-btn w-full text-left p-4 rounded-xl relative overflow-hidden group">
+                        <span id="btn-a-text" class="block text-sm font-medium text-white mb-2 relative z-10">Вариант А</span>
+                        <div id="btn-a-mods" class="flex flex-wrap gap-2 text-xs opacity-70 relative z-10"></div>
+                    </button>
+                    <button id="btn-b" onclick="handleChoice('B')" class="glass-btn w-full text-left p-4 rounded-xl relative overflow-hidden group">
+                        <span id="btn-b-text" class="block text-sm font-medium text-white mb-2 relative z-10">Вариант Б</span>
+                        <div id="btn-b-mods" class="flex flex-wrap gap-2 text-xs opacity-70 relative z-10"></div>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Screen 3: End Screens -->
+    <div id="screen-end" class="screen flex-col justify-center items-center h-full w-full max-w-md mx-auto flex-grow my-auto z-10">
+        <div class="glass rounded-3xl p-6 sm:p-8 w-full text-center space-y-6">
+            <div id="end-icon" class="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-2 border-4">
+                <!-- Icon injected by JS -->
+            </div>
+            <h1 id="end-title" class="text-3xl font-extrabold text-white leading-tight">Финал</h1>
+            <h2 id="end-subtitle" class="text-lg font-medium text-slate-300">Подзаголовок</h2>
+            <p id="end-text" class="text-sm text-slate-400 leading-relaxed text-left">Описание финала</p>
+            
+            <div class="pt-6 border-t border-white/10 space-y-4">
+                <p class="text-sm font-semibold text-white/90">Передайте управление профи. Получите каталог готовых решений и точную смету с гарантией сроков.</p>
+                
+                <button onclick="handleTelegramLead()" class="w-full bg-[#0088cc] hover:bg-[#0077b5] text-white font-bold py-3.5 px-4 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-3">
+                    <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.892-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
+                    Написать инженеру в Telegram
+                </button>
+
+                <button onclick="handleVKLead()" class="w-full bg-[#0077FF] hover:bg-[#005CE6] text-white font-bold py-3.5 px-4 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-3">
+                    <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24"><path d="M15.077 23.993c-7.798 0-12.268-5.385-12.268-15.02h3.98c0 7.378 2.87 10.51 5.068 11.168V8.973h3.765v6.388c2.148-.236 4.496-3.02 5.253-5.59h3.764c-.58 3.228-2.972 5.882-4.707 7.02 1.735 1.14 4.383 3.528 5.378 7.202h-4.088c-.768-2.548-2.735-4.57-5.6-4.85v4.85h-1.545z"/></svg>
+                    Написать инженеру во ВКонтакте
+                </button>
+            </div>
+            
+            <div class="mt-4">
+                <button onclick="resetGame()" class="text-xs text-slate-500 hover:text-slate-300 underline transition-colors">Начать заново</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Modals -->
+    <!-- Success Alert Modal -->
+    <div id="modal-success" class="fixed inset-0 z-50 flex items-center justify-center p-4 screen backdrop-blur-sm bg-black/50">
+        <div class="glass rounded-2xl p-6 text-center max-w-sm w-full shadow-2xl border-green-500/30">
+            <div class="w-12 h-12 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-3 text-green-400">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+            </div>
+            <h3 class="text-lg font-bold text-white mb-2">Текст скопирован!</h3>
+            <p class="text-sm text-slate-300">Вставьте его в чат с инженером в Telegram.</p>
+        </div>
+    </div>
+
+    <!-- Fallback Manual Copy Modal -->
+    <div id="modal-fallback" class="fixed inset-0 z-50 flex items-center justify-center p-4 screen backdrop-blur-sm bg-black/50">
+        <div class="glass rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+            <h3 class="text-lg font-bold text-white mb-3">Скопируйте текст вручную</h3>
+            <p class="text-xs text-slate-300 mb-3">Ваш браузер заблокировал автоматическое копирование. Пожалуйста, скопируйте текст ниже и нажмите кнопку.</p>
+            <textarea id="fallback-textarea" readonly class="w-full h-32 bg-slate-800/80 text-white text-sm p-3 rounded-lg border border-slate-600 mb-4 focus:outline-none focus:border-blue-500"></textarea>
+            <div class="flex gap-3">
+                <button onclick="closeModal('modal-fallback')" class="flex-1 bg-slate-700 hover:bg-slate-600 text-white py-2 rounded-lg text-sm transition-colors">Отмена</button>
+                <button onclick="proceedToTelegram()" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white py-2 rounded-lg text-sm font-bold transition-colors">Перейти в чат</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CONSTANTS & SETTINGS ---
+        const EXPERT_TG_LOGIN = "neyro_andrey"; 
+        const EXPERT_VK_URL = "https://vk.ru/neyro_andrey"; 
+
+        // --- DATABASE: 25 Cards Core Loop ---
+        const cardsDB = [
+            {
+                title: "Экскаватор",
+                text: "Выкопали половину котлована. Экскаваторщик заглушил мотор и ушел в запой.",
+                btnA: { text: "Искать нового, переплатить за срочность.", p: 4, d: -3, n: -5, b: -400000 },
+                btnB: { text: "Взять лопаты и копать с подсобниками.", p: 3, d: -5, n: -15, b: -150000 }
+            },
+            {
+                title: "Ливень",
+                text: "Ночью прошел ливень. Стенки котлована осыпались, на дне болото.",
+                btnA: { text: "Ждать пока высохнет само.", p: 0, d: -5, n: -2, b: 0 },
+                btnB: { text: "Арендовать помпу и откачивать в грязи.", p: 2, d: -1, n: -10, b: -100000 }
+            },
+            {
+                title: "Арматура",
+                text: "Металлобаза привезла арматуру. Она вся покрыта слоем ржавчины.",
+                btnA: { text: "Отправить обратно, ругаться, ждать новую.", p: 0, d: -4, n: -12, b: 0 },
+                btnB: { text: "Вязать так, в бетоне не видно.", p: 5, d: -1, n: -5, b: -400000 }
+            },
+            {
+                title: "Бетононасос",
+                text: "Приехали миксеры с бетоном. Насос застрял в грязи за 100 метров от участка. Бетон стынет.",
+                btnA: { text: "Сливать в тачки и таскать бегом.", p: 6, d: 0, n: -20, b: -100000 },
+                btnB: { text: "Искать трактор, вытаскивать насос.", p: 4, d: -2, n: -15, b: -300000 }
+            },
+            {
+                title: "Уход за бетоном",
+                text: "Фундамент залит. На улице жара +35°C. Если не поливать, бетон треснет.",
+                btnA: { text: "Жить на стройке, поливать каждые 3 часа.", p: 5, d: -2, n: -15, b: 0 },
+                btnB: { text: "Накрыть пленкой, забить и уехать домой.", p: 4, d: -1, n: -5, b: -50000 }
+            },
+            {
+                title: "Газоблок",
+                text: "Манипулятор выгружал газоблок и уронил паллету. 30% блоков со сколами.",
+                btnA: { text: "Требовать компенсацию с водителя.", p: 1, d: -4, n: -18, b: -50000 },
+                btnB: { text: "Пустить битый блок на подрезку и внутренние стены.", p: 4, d: 0, n: -8, b: -200000 }
+            },
+            {
+                title: "Каменщики",
+                text: "Бригада выложила 3 ряды стен и просит аванс 70% «на закрытие кредита».",
+                btnA: { text: "Отказать. Плата только по факту. Бригада обижается и тормозит.", p: 2, d: -4, n: -10, b: -150000 },
+                btnB: { text: "Выдать аванс. Они пропадают на два дня.", p: 1, d: -3, n: -15, b: -400000 }
+            },
+            {
+                title: "Геометрия стен",
+                text: "Проверили диагонали коробки. Разница 4 сантиметра. Ровную крышу не поставить.",
+                btnA: { text: "Разбирать и перекладывать верхние ряды.", p: -2, d: -5, n: -20, b: -300000 },
+                btnB: { text: "Выравнивать толстым слоем штукатурки и армопоясом.", p: 4, d: -2, n: -8, b: -200000 }
+            },
+            {
+                title: "Перемычки окон",
+                text: "Рабочие забыли проложить утеплитель в бетонные перемычки. Будут мостики холода.",
+                btnA: { text: "Заставить долбить бетон и переделывать.", p: 0, d: -4, n: -15, b: -150000 },
+                btnB: { text: "Оставить так, потом утеплить фасад толще.", p: 5, d: -1, n: -5, b: -350000 }
+            },
+            {
+                title: "Армопояс",
+                text: "Заливаем армопояс. Опалубку расперло, бетон потек по стенам.",
+                btnA: { text: "Остановить миксер, собирать бетон лопатами, крепить заново.", p: 2, d: -1, n: -25, b: -250000 },
+                btnB: { text: "Залить как есть, пузо потом срезать болгаркой.", p: 4, d: -2, n: -10, b: -100000 }
+            },
+            {
+                title: "Лес для кровли",
+                text: "Привезли доски на стропила. Они сырые и все в черной плесени.",
+                btnA: { text: "Сдать обратно, искать сухой лес.", p: 1, d: -6, n: -10, b: -50000 },
+                btnB: { text: "Купить химию, купать доски в антисептике на месте.", p: 4, d: -3, n: -15, b: -300000 }
+            },
+            {
+                title: "Кран",
+                text: "Заказали кран для поднятия балок. Кран сломался по пути, замена будет завтра. Рабочие простаивают.",
+                btnA: { text: "Распустить бригаду на сегодня, оплатить неустойку.", p: 0, d: -2, n: -12, b: -150000 },
+                btnB: { text: "Заставить поднимать балки вручную на веревках.", p: 3, d: -1, n: -18, b: -50000 }
+            },
+            {
+                title: "Пленка",
+                text: "Натянули ветрозащиту на крышу. Ночью ураганный ветер порвал половину полотен.",
+                btnA: { text: "Покупать новую пленку, снимать обрешетку, делать заново.", p: -2, d: -4, n: -20, b: -250000 },
+                btnB: { text: "Заклеить дыры скотчем и молиться.", p: 4, d: -1, n: -8, b: -20000 }
+            },
+            {
+                title: "Металлочерепица",
+                text: "При монтаже кровли поцарапали листы металла. Заводская гарантия слетела.",
+                btnA: { text: "Закрасить баллончиком, пока никто не видит.", p: 5, d: 0, n: -5, b: -10000 },
+                btnB: { text: "Снимать листы, заказывать новые.", p: 1, d: -7, n: -15, b: -450000 }
+            },
+            {
+                title: "Окна",
+                text: "Приехали окна. Проемы оказались на 5 см меньше рам. Кто-то ошибся в расчетах.",
+                btnA: { text: "Расширять проемы перфоратором. Пыль, грязь, микротрещины в стенах.", p: 4, d: -3, n: -15, b: -100000 },
+                btnB: { text: "Отправлять окна на завод на переделку.", p: 0, d: -8, n: -12, b: -50000 }
+            },
+            {
+                title: "Двери и безопасность",
+                text: "Ночью вскрыли бытовку. Украли весь электроинструмент бригады. Работать нечем.",
+                btnA: { text: "Покупать новый инструмент за свой счет, чтобы не стояли.", p: 3, d: -2, n: -25, b: -300000 },
+                btnB: { text: "Ждать, пока полиция «ищет», а рабочие привезут из дома.", p: 0, d: -6, n: -10, b: 0 }
+            },
+            {
+                title: "Сантехника",
+                text: "Сантехник проложил трубы теплого пола, но забыл опрессовать систему перед заливкой стяжки.",
+                btnA: { text: "Заставить переделывать. Потерять время.", p: 1, d: -4, n: -15, b: -100000 },
+                btnB: { text: "Поверить на слово и залить бетоном.", p: 6, d: 0, n: -10, b: -200000 }
+            },
+            {
+                title: "Электрика",
+                text: "Электрик взял деньги на материалы и перестал брать трубку. На объекте голые стены.",
+                btnA: { text: "Искать нового. Сроки горят.", p: 2, d: -5, n: -20, b: -400000 },
+                btnB: { text: "Смотреть ролики на YouTube и тянуть провода самому.", p: 4, d: -3, n: -25, b: -150000 }
+            },
+            {
+                title: "Штукатурка",
+                text: "Включили отопление. На стенах паутина мелких трещин по всей свежей штукатурке.",
+                btnA: { text: "Сбивать всё до основания и наносить заново с сеткой.", p: -5, d: -8, n: -30, b: -600000 },
+                btnB: { text: "Замазать шпаклевкой, наклеить плотные обои — не отвалятся.", p: 6, d: -1, n: -8, b: -150000 }
+            },
+            {
+                title: "Леса",
+                text: "Подсобник сорвался с лесов. Жив, но сломал ногу. Стройка парализована проверками.",
+                btnA: { text: "Заплатить компенсацию семье, улаживать дела молча.", p: 2, d: -4, n: -40, b: -800000 },
+                btnB: { text: "Доказывать, что он сам нарушил ТБ. Скандал.", p: 0, d: -7, n: -30, b: -100000 }
+            },
+            {
+                title: "Соседи",
+                text: "Соседям мешает шум бетономешалки. Они написали жалобу в администрацию.",
+                btnA: { text: "Пойти договариваться, нести коньяк, извиняться.", p: 3, d: -1, n: -15, b: -50000 },
+                btnB: { text: "Послать их. Работать только строго с 10 до 16.", p: 2, d: -5, n: -5, b: 0 }
+            },
+            {
+                title: "Мусор",
+                text: "Гора мусора на участке перекрыла проезд. Мусоровоз не может подъехать из-за грязи.",
+                btnA: { text: "Носить мусор к дороге руками всей бригадой.", p: 4, d: -2, n: -15, b: -100000 },
+                btnB: { text: "Оставить гнить в углу участка до весны.", p: 6, d: 0, n: -5, b: 0 }
+            },
+            {
+                title: "Материалы",
+                text: "Поставщик фасадного утеплителя поднял цены на 30% задним числом.",
+                btnA: { text: "Платить по новому прайсу, залезая в кредиты.", p: 5, d: -1, n: -25, b: -600000 },
+                btnB: { text: "Менять проект, утеплять дешевым пенопластом (мыши скажут спасибо).", p: 4, d: -2, n: -10, b: -250000 }
+            },
+            {
+                title: "Прораб",
+                text: "Бригадир выкатил счет на 150 000 ₽ за \"неучтенные дополнительные работы\".",
+                btnA: { text: "Оплатить, лишь бы они доделали коробку до морозов.", p: 5, d: -1, n: -30, b: -500000 },
+                btnB: { text: "Послать бригаду. Доделывать крышу самому под снегом.", p: 2, d: -6, n: -25, b: -50000 }
+            },
+            {
+                title: "Испытания",
+                text: "Дали давление в трубы. Забытый стык в стяжке прорвало. Затопило первый этаж.",
+                btnA: { text: "Долбить стяжку, сушить теплопушками, всё переделывать.", p: -3, d: -7, n: -35, b: -1000000 },
+                btnB: { text: "Замотать хомутом, залить эпоксидкой, быстро продать дом.", p: 10, d: 0, n: -40, b: -50000 }
+            }
+        ];
+
+        // --- STREAMING_CHUNK:State Management ---
+        let state = {
+            progress: 0,
+            days: 80,
+            nerves: 400,
+            budget: 8000000,
+            index: 0
+        };
+
+        // Гибридная система сохранения (Safe Storage Fallback)
+        const db = {
+            memory: {},
+            isAvailable: function() {
+                try {
+                    const test = '__storage_test__';
+                    localStorage.setItem(test, test);
+                    localStorage.removeItem(test);
+                    return true;
+                } catch(e) {
+                    return false;
+                }
+            }(),
+            setItem: function(key, value) {
+                if (this.isAvailable) {
+                    try { 
+                        localStorage.setItem(key, value); 
+                        return; 
+                    } catch(e) {}
+                }
+                // Fallback: сохраняем в память, если localStorage недоступен
+                this.memory[key] = value;
+            },
+            getItem: function(key) {
+                if (this.isAvailable) {
+                    try { 
+                        const val = localStorage.getItem(key);
+                        if (val !== null) return val;
+                    } catch(e) {}
+                }
+                // Fallback: читаем из памяти
+                return this.memory[key] !== undefined ? this.memory[key] : null;
+            },
+            clear: function() {
+                if (this.isAvailable) {
+                    try { localStorage.clear(); } catch(e) {}
+                }
+                this.memory = {};
+            }
+        };
+
+        const loadState = () => {
+            try {
+                const p = db.getItem('game_progress');
+                const d = db.getItem('game_days_left');
+                const n = db.getItem('game_nerves');
+                const b = db.getItem('game_budget');
+                const i = db.getItem('game_current_card_index');
+                
+                if (p !== null) state.progress = parseInt(p);
+                if (d !== null) state.days = parseInt(d);
+                if (n !== null) state.nerves = parseInt(n);
+                if (b !== null) state.budget = parseInt(b);
+                if (i !== null) state.index = parseInt(i);
+            } catch(e) {}
+        };
+
+        const saveState = () => {
+            try {
+                db.setItem('game_progress', state.progress);
+                db.setItem('game_days_left', state.days);
+                db.setItem('game_nerves', state.nerves);
+                db.setItem('game_budget', state.budget);
+                db.setItem('game_current_card_index', state.index);
+            } catch(e) {}
+        };
+
+        // --- STREAMING_CHUNK:Utility Functions ---
+        const haptic = (pattern) => {
+            if (navigator.vibrate) {
+                try { navigator.vibrate(pattern); } catch(e){}
+            }
+        };
+
+        const switchScreen = (screenId) => {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        };
+
+        const formatMoney = (val) => {
+            return val.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+        };
+
+        const formatModifier = (val, type) => {
+            if (val === 0) return '';
+            const sign = val > 0 ? '+' : '';
+            const color = val > 0 ? 'text-green-400' : 'text-red-400';
+            
+            let icon = '';
+            let formattedVal = val;
+            
+            if (type === 'p') icon = '🏗';
+            if (type === 'd') icon = '⏳';
+            if (type === 'n') icon = '🤯';
+            if (type === 'b') {
+                icon = '💰';
+                formattedVal = val <= -1000 || val >= 1000 ? (val / 1000) + 'к ₽' : val + ' ₽';
+            }
+            
+            return `<span class="${color} whitespace-nowrap">${icon} ${sign}${formattedVal}</span>`;
+        };
+
+        const getColorClass = (percent, reverse = false) => {
+            if (reverse) {
+                if (percent > 60) return 'bg-green-500';
+                if (percent > 30) return 'bg-yellow-500';
+                return 'bg-red-500';
+            } else {
+                if (percent > 60) return 'bg-blue-500';
+                if (percent > 30) return 'bg-blue-400';
+                return 'bg-blue-300';
+            }
+        };
+
+        // --- STREAMING_CHUNK:Core Game Logic ---
+        const updateHUD = () => {
+            // Text updates
+            document.getElementById('hud-progress-text').innerText = `${state.progress}% / 100%`;
+            document.getElementById('hud-days-text').innerText = `${state.days} дней`;
+            document.getElementById('hud-nerves-text').innerText = `${state.nerves} / 400`;
+            document.getElementById('hud-budget-text').innerText = `${formatMoney(state.budget)} ₽`;
+
+            // Bar updates
+            const pBar = document.getElementById('bar-progress');
+            const dBar = document.getElementById('bar-days');
+            const nBar = document.getElementById('bar-nerves');
+            const bBar = document.getElementById('bar-budget');
+
+            const pPercent = state.progress;
+            const dPercent = (state.days / 80) * 100;
+            const nPercent = (state.nerves / 400) * 100;
+            const bPercent = (state.budget / 8000000) * 100;
+
+            pBar.style.width = `${pPercent}%`;
+            dBar.style.width = `${dPercent}%`;
+            nBar.style.width = `${nPercent}%`;
+            bBar.style.width = `${Math.max(0, bPercent)}%`;
+
+            pBar.className = `progress-fill h-full rounded-full ${getColorClass(pPercent, false)}`;
+            dBar.className = `progress-fill h-full rounded-full ${getColorClass(dPercent, true)}`;
+            nBar.className = `progress-fill h-full rounded-full ${getColorClass(nPercent, true)}`;
+            bBar.className = `progress-fill h-full rounded-full ${getColorClass(bPercent, true)}`;
+        };
+
+        const renderCard = () => {
+            if (state.index >= cardsDB.length) return;
+            
+            const card = cardsDB[state.index];
+            const container = document.getElementById('card-container');
+            
+            // Fade out
+            container.classList.add('fade-out');
+            
+            setTimeout(() => {
+                document.getElementById('card-number').innerText = `Этап ${state.index + 1}/${cardsDB.length}`;
+                document.getElementById('card-title').innerText = card.title;
+                document.getElementById('card-text').innerText = card.text;
+                
+                document.getElementById('btn-a-text').innerText = card.btnA.text;
+                document.getElementById('btn-b-text').innerText = card.btnB.text;
+                
+                document.getElementById('btn-a-mods').innerHTML = `
+                    ${formatModifier(card.btnA.p, 'p')}
+                    ${formatModifier(card.btnA.d, 'd')}
+                    ${formatModifier(card.btnA.n, 'n')}
+                    ${formatModifier(card.btnA.b, 'b')}
+                `;
+                
+                document.getElementById('btn-b-mods').innerHTML = `
+                    ${formatModifier(card.btnB.p, 'p')}
+                    ${formatModifier(card.btnB.d, 'd')}
+                    ${formatModifier(card.btnB.n, 'n')}
+                    ${formatModifier(card.btnB.b, 'b')}
+                `;
+                
+                // Fade in
+                container.classList.remove('fade-out');
+            }, 300); // Matches CSS transition duration
+        };
+
+        const handleChoice = (choice) => {
+            haptic([50]); // Standard click haptic
+            
+            const card = cardsDB[state.index];
+            const mods = choice === 'A' ? card.btnA : card.btnB;
+
+            // 1. Применить модификаторы с лимитами
+            state.progress = Math.min(100, Math.max(0, state.progress + mods.p));
+            state.days = Math.min(80, Math.max(0, state.days + mods.d));
+            state.nerves = Math.min(400, Math.max(0, state.nerves + mods.n));
+            state.budget = Math.max(0, state.budget + mods.b); // Бюджет может упасть до 0
+            
+            // 2. Инкремент шага
+            state.index++;
+
+            // 3. Сохранить стейт
+            saveState();
+            updateHUD();
+
+            // 4. Проверить приоритеты завершения
+            checkEndConditions();
+        };
+
+        // --- STREAMING_CHUNK:End Game & Routing Logic ---
+        const checkEndConditions = () => {
+            // Приоритет 1: Победа
+            if (state.progress >= 75) {
+                return showEndScreen('win');
+            }
+            // Приоритет 2: Проигрыш по бюджету
+            if (state.budget <= 0) {
+                return showEndScreen('budget');
+            }
+            // Приоритет 3: Проигрыш по времени
+            if (state.days <= 0) {
+                return showEndScreen('time');
+            }
+            // Приоритет 4: Проигрыш по нервам
+            if (state.nerves <= 0) {
+                return showEndScreen('nerves');
+            }
+            // Приоритет 5: Исчерпание контента (Тупик)
+            if (state.index >= cardsDB.length && state.progress < 75) {
+                return showEndScreen('deadend');
+            }
+
+            // Если не завершена, отрендерить следующую
+            renderCard();
+        };
+
+        const showEndScreen = (type) => {
+            haptic([100, 50, 100]); // Final screen haptic
+            
+            const t = document.getElementById('end-title');
+            const sub = document.getElementById('end-subtitle');
+            const desc = document.getElementById('end-text');
+            const iconContainer = document.getElementById('end-icon');
+
+            iconContainer.className = "w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4 border-4";
+
+            if (type === 'time') {
+                t.innerText = "Ударили морозы. Стройка встала.";
+                t.className = "text-3xl font-extrabold text-blue-400 leading-tight";
+                sub.innerText = "Вы не успели закрыть тепловой контур.";
+                desc.innerText = "Блоки набрали воду, фундамент пучит от промерзания. Ваш недострой придется консервировать, ущерб минимум 1.5 млн рублей. Самостоятельное управление стройкой — это рулетка, в которой вы уже проиграли.";
+                iconContainer.classList.add('border-blue-500/50', 'bg-blue-500/20');
+                iconContainer.innerHTML = '<span class="text-4xl">❄️</span>';
+            } 
+            else if (type === 'budget') {
+                t.innerText = "Деньги кончились.";
+                t.className = "text-3xl font-extrabold text-red-500 leading-tight";
+                sub.innerText = "Вы банкрот. Стройка заморожена.";
+                desc.innerText = "Коробка не достроена, а 8 миллионов испарились. Вы влезли в долги, пытаясь исправить ошибки дилетантов. Теперь это просто бетонный памятник вашим амбициям.";
+                iconContainer.classList.add('border-red-500/50', 'bg-red-500/20');
+                iconContainer.innerHTML = '<span class="text-4xl">💸</span>';
+            }
+            else if (type === 'nerves') {
+                t.innerText = "Вы сгорели.";
+                t.className = "text-3xl font-extrabold text-red-500 leading-tight";
+                sub.innerText = "Вы уволили всех рабочих, разбили телефон и выставили участок на Авито.";
+                desc.innerText = "Дом не достроен. Ваши нервы обошлись вам в потерянные миллионы и испорченные отношения с семьей. Каждый должен заниматься своим делом.";
+                iconContainer.classList.add('border-red-500/50', 'bg-red-500/20');
+                iconContainer.innerHTML = '<span class="text-4xl">🔥</span>';
+            }
+            else if (type === 'win') {
+                t.innerText = "Коробка закрыта. Но какой ценой?";
+                t.className = "text-3xl font-extrabold text-yellow-500 leading-tight";
+                sub.innerText = "Вы достроили дом, но совершили критические ошибки.";
+                desc.innerText = "Из-за компромиссов на стройке в вашем доме будут промерзать углы, а на отопление будет уходить в 2 раза больше денег. Иллюзия экономии разрушена. Вы не можете контролировать то, в чем не являетесь профи.";
+                iconContainer.classList.add('border-yellow-500/50', 'bg-yellow-500/20');
+                iconContainer.innerHTML = '<span class="text-4xl">🏚️</span>';
+            }
+            else if (type === 'deadend') {
+                t.innerText = "Стройка зависла.";
+                t.className = "text-3xl font-extrabold text-slate-400 leading-tight";
+                sub.innerText = "Деньги кончились, рабочие разбежались.";
+                desc.innerText = "Время еще есть, инфаркта нет, но двигаться дальше некуда. Вы застряли на этапе бесконечных переделок. Это классический исход для 80% самостроя.";
+                iconContainer.classList.add('border-slate-500/50', 'bg-slate-500/20');
+                iconContainer.innerHTML = '<span class="text-4xl">🚧</span>';
+            }
+
+            switchScreen('screen-end');
+        };
+
+        // --- STREAMING_CHUNK:Lead Generation & Integrations ---
+        const getLeadMessage = () => {
+            const spentDays = 80 - state.days;
+            const spentMoney = 8000000 - state.budget;
+            return `Я пытался построить дом сам. Мой результат в симуляторе:\n🏗 Прогресс: ${state.progress}%\n💰 Потрачено: ${formatMoney(spentMoney)} ₽\n🤯 Нервы: ${state.nerves}/400\n⏳ Потрачено дней: ${spentDays}\n\nПонял, что без профессионалов это катастрофа и слив денег. Хочу получить консультацию инженера и расчет точной сметы.`;
+        };
+
+        const handleTelegramLead = async () => {
+            haptic([50]);
+            const msg = getLeadMessage();
+            
+            try {
+                await navigator.clipboard.writeText(msg);
+                // Показываем кастомный alert (модалку) вместо системного
+                document.getElementById('modal-success').classList.add('active');
+                
+                setTimeout(() => {
+                    document.getElementById('modal-success').classList.remove('active');
+                    proceedToTelegram();
+                }, 1500);
+
+            } catch (err) {
+                // Если буфер обмена заблокирован, показываем Fallback модалку
+                const textarea = document.getElementById('fallback-textarea');
+                textarea.value = msg;
+                document.getElementById('modal-fallback').classList.add('active');
+                // Select text for easy manual copy
+                setTimeout(() => { textarea.select(); }, 100);
+            }
+        };
+
+        const proceedToTelegram = () => {
+            window.location.href = `https://t.me/${EXPERT_TG_LOGIN}`;
+        };
+
+        const handleVKLead = async () => {
+            haptic([50]);
+            const msg = getLeadMessage();
+            try {
+                // Пытаемся тихо скопировать результат в буфер обмена перед переходом в ВК
+                await navigator.clipboard.writeText(msg);
+            } catch (err) {}
+            window.open(EXPERT_VK_URL, '_blank');
+        };
+
+        const closeModal = (id) => {
+            document.getElementById(id).classList.remove('active');
+        };
+
+        // --- STREAMING_CHUNK:Initialization and Bootstrap ---
+        const resetGame = () => {
+            db.clear();
+            location.reload();
+        };
+
+        const startGame = () => {
+            haptic([50]);
+            switchScreen('screen-game');
+            updateHUD();
+            renderCard();
+        };
+
+        // Init on load
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            
+            // Если игра уже началась, сразу перекидываем на нужный экран
+            if (state.index > 0 || state.progress > 0 || state.days < 80 || state.nerves < 400) {
+                switchScreen('screen-game');
+                updateHUD();
+                
+                // Проверяем, не загрузился ли уже проигранный/выигранный стейт
+                if (state.progress >= 75) showEndScreen('win');
+                else if (state.days <= 0) showEndScreen('time');
+                else if (state.nerves <= 0) showEndScreen('nerves');
+                else if (state.index >= cardsDB.length) showEndScreen('deadend');
+                else renderCard();
+            }
+        });
+
+        window.startGame = startGame;
+        window.handleChoice = handleChoice;
+        window.resetGame = resetGame;
+        window.handleTelegramLead = handleTelegramLead;
+        window.handleVKLead = handleVKLead;
+        window.closeModal = closeModal;
+        window.proceedToTelegram = proceedToTelegram;
+    </script>
+</body>
+</html>
